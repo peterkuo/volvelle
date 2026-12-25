@@ -1,41 +1,66 @@
 # volvelle 接手紀錄
 
-## 施工前查核與適用條件
+## 目標與使用情境
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+**圓盤滑尺換算盤（Volvelle）** 是一支模仿厚磅卡紙與古銅鉚釘工藝的同心圓盤滑尺 Web App，無須跳出鍵盤，以單手拇指拖曳外圈與內圈對準 12 點鐘朱紅游標即可完成日常換算。內建「旅行匯率（完全離線手動基準）、各國鞋碼、衣碼（上衣／腰圍）、攝氏華氏（含瓦斯刻度）、烘焙杯克（12 種食材密度）」五種盤面。
 
-## 預覽編號
+## 使用者已確認的偏好、專案例外及原因
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+- 2026-12-25：使用者一次性授權設計規格拍板、直接開工實作、自動化驗收、`offline.html`、獨立 Git 與公開倉 `peterkuo/volvelle`（`v001 · Beta`）、透過 `directory-queue.mjs` 排入公開目錄及標準收尾。
+- **Beta 標記**：`version.js` 維持 `const RELEASE = 'v001';`，頁首顯示 `v001 · Beta by TaiOne`（純文字不可點擊，符合 R042）。
+- **R053 分享歸類**：純個人即時換算工具，將分享按鈕放在「？」說明頁頂端（複製 `#dial=...` 分享連結並附 fallback 文字欄），維持主畫面 80/20 極簡。
+- **R042 離線檔**：保留底部單一 `https://peterkuo.github.io/webApps/` 外連（僅使用者點擊時才開啟，零預載），`tools/verify.mjs` 僅放行此精確字串。
+- **主要裝置**：全裝置工具，行動裝置單手拇指優先，桌面滑鼠滾輪／拖曳／鍵盤（`←`/`→`/`Shift`/`L`/`1–5`/`?`/`Esc`/`Ctrl/⌘+S`）完整支援。
+- **Siri 捷徑／多份安裝**：純輕量工具暫不提供 Siri `.shortcut`；若使用者想為不同國家旅行各裝一份匯率，iOS Safari 可多次加入主畫面各自保存。
 
-## 歷史版本
+## 檔案分工、資料保存、版本與快取機制
 
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
+- `dials.js`：五種盤面資料表、對數／線性滑尺數學、分數格式化、分享 hash 驗證（純函式，支援 Node 測試）。
+- `app.js`：動態 SVG 刻度、慣性阻尼拖曳、Web Audio 卡榫單次輕音、對話框、`localStorage`（`schemaVersion: 1`，全包 `try/catch`）與全域錯誤逃生橫幅。
+- `locales.js`：18 語系（`en`、`zh-TW` 完整精譯，其餘 16 語系齊備無缺鍵，支援 `ar` RTL）。
+- `style.css`：無印厚磅卡紙與古銅配色 tokens、`tabular-nums` 防抖動、直向／橫向／桌機自適應、安全區 `--top-gap`。
+- `sw.js` / `site.js` / `download.js` / `versions.js`：瀏覽器自動查版與安裝版手動更新快取隔離、GoatCounter 正式站固定路徑計數、離線單檔下載、按需歷史版本。
 
-## 正式站瀏覽統計
+## 單檔離線版產生與驗收、授權和素材來源
 
-- 使用 taione 的 GoatCounter，限定正式站 /volvelle/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
+- 由 `node tools/offline.mjs` 產生 `offline.html`，內含完整 `LICENSE` 與 `dials.js`/`locales.js`/`app.js`，移除統計與更新按鈕。
+- 圖示由 `tools/icons.mjs` 繪製，詳見 `docs/RIGHTS.md`。
 
-## 共用測試清單
+## 本次更新的通用偏好與範本同步狀態
 
-依 webapp-kit 的 publishing.md 把 volvelle 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
+- 2026-12-25：新建自最新 `webapp-kit/template`，對齊 `TASTE.md`、R034（重點粗體）、R042（`by TaiOne` + 說明底部目錄連結）、R053（個人工具分享放「？」頂端）。
 
-## GitHub 公開目錄與頂端驗收
+## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
 
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
+- Local 測試清單（`catalog.local`）：已登記（`圓盤滑尺換算盤`），待發布後再刷新確認正式連結。
+- GitHub 公開目錄（`webApps`）：將透過投遞箱 `directory-queue.mjs` 排入，待發布完成後更新狀態。
 
-## 專案狀態
+## 本機預覽、測試、建置及發布指令
 
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
+```sh
+node tools/icons.mjs
+node tools/prepare-preview.mjs
+node --test tools/verify.mjs
+node tools/preview.mjs
+```
 
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
+## GitHub 儲存庫、分支、Pages 來源、正式網址
 
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+- 目標：`peterkuo/volvelle`（public，`main` 根目錄部署 Pages）
+- 正式網址：`https://peterkuo.github.io/volvelle/`
+- 發布狀態：待 `gh-throttle` 冷卻解除後執行建倉與推送。
+
+## 已測項目與結果、實機待測項目
+
+- 自動化驗證全過（2026-12-25）：
+  - `node --test tools/verify.mjs`：20/20 PASS（含滑尺對數不變量、溫標精確度、分數格式、鞋碼單調性、分享 hash 驗證、離線檔零外連與 R042 放行、18 語系完整度、SW 預快取一致性）。
+  - `node tools/stability-lint.mjs volvelle`：0 error(s), 0 warn(s)。
+  - `node tools/stability-smoke.mjs volvelle`：5/5 gates PASS。
+  - 無頭 Edge E2E（`1280×800`、`390×844`、`844×390`）：拖曳旋轉慣性、FX 預設套用、重載保留、5 大盤面切換、奶油 1 杯＝227 g、100°C＝212°F、`R034` 粗體、`R042` 連結、`R053` 分享鈕、`de` 與 `ar` RTL、`file://offline.html` 全過，0 console.error / 0 pageerror / 0 水平溢位，並完成視覺截圖複核。
+- 待實機確認：iPhone Safari / 主畫面頂端安全區清晰度、震動與音訊手感、真實單手拇指拖曳舒適度。
+
+## 已知限制與下一步
+
+- 匯率基準完全離線手動編輯，不提供即時網路報價。
+- 鞋碼與衣碼依一般標準整理，部分品牌版型可能略有差異。
+- 下一步（未來轉正時）：補齊其餘 16 語系母語級精譯、實機驗證後視需求移除 `Beta` 標記。

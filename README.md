@@ -1,45 +1,64 @@
-# volvelle
+# Volvelle
 
-A starter counter for iPhone, iPad, Android phones and tablets, and desktop browsers. Press + or − to count. Clear resets the value. The count is kept in memory.
+A tactile paper-and-brass concentric rotary slide rule (volvelle) for phones, tablets and desktops — **100% offline, zero external CDNs, zero data uploads**.
 
-## Page views
+- **Live site**: https://peterkuo.github.io/volvelle/
+- **Directory**: https://peterkuo.github.io/webApps/
+- **Status**: `v001 · Beta`
 
-On the official site, [GoatCounter](https://www.goatcounter.com/help/privacy) counts online page visits under the fixed path `/volvelle/`. The request uses a fixed title and a random cache buster. It excludes URL parameters, fragments, user input and actions. Local previews, offline launches and downloaded files skip counting.
+## Features
 
-## Updates and offline use
+Spin the outer charcoal cardstock ring or inner parchment wheel directly with your thumb or mouse wheel. Smooth damped inertia, optional synthesized cardstock/brass detent clicks, and a mechanical brass latch lock keep ratios aligned without popping up a keyboard.
 
-Browser tabs check for a new release each time you open or reload the page. An installed app keeps a separate copy. Use **? → Check for updates and install** in the installed app to upgrade it. If you have work in progress, reopen the app after finishing. Both modes can use their last complete copy offline. Clearing site data can remove cached versions.
+1. **Travel FX (Offline Manual Baseline)** — Logarithmic circular slide rule spanning 1 decade with scale multipliers (`×1` to `×10K`). Edit your own currency pair and manual rate completely offline (no live network calls).
+2. **Shoe Sizes** — Standard reference mapping across EU, CM/JP, UK, US Men's, and US Women's.
+3. **Clothing Sizes** — Tops (`XXS`–`3XL` / EU / JP / US / UK / Chest cm) and Waist (`26"`–`40"` / EU / JP / cm).
+4. **Temperature** — Exact `°C` ↔ `°F` (`−40°C` to `260°C`, with `30°` brass stop gap), Kelvin readout, oven Gas Mark hints, and quick landmark chips (`−18°C`, `0°C`, `37°C`, `100°C`, `180°C`).
+5. **Baking Cups ↔ Grams** — Logarithmic density slide rule for 12 common ingredients (flours, sugars, butter, water/milk, honey, oats, cocoa, oil, rice), fraction cues (`⅛`–`¾`), US `237 ml` / Metric `240 ml` cup preference, plus `oz`, `ml`, and `tbsp` readouts.
 
-To keep a version, download its offline HTML before updating. The saved file stays on that version even when connected to the internet. Keep the old file and download a new copy after updating the website.
+Unlock the brass latch (**Free**) to rotate the outer and inner discs independently — set custom FX rates, bake with custom ingredient densities, or apply a calibration offset to shoes or an oven.
 
-With the page focused, use Ctrl+S, ⌘S or **? → Download offline HTML**. Open the saved file in a browser with JavaScript enabled. Download it again for updates.
+## Keyboard Shortcuts
 
-For iPhone and iPad, use Safari’s Share menu and Add to Home Screen. For Android phones and tablets, open Chrome’s menu and choose Install or Add to Home screen. Launch once online to cache the app.
+- `←` / `→`: Rotate dial (`Shift` for larger steps)
+- `L`: Toggle brass latch lock
+- `1`–`5`: Switch dials (`FX`, `Shoe`, `Cloth`, `Temp`, `Bake`)
+- `?`: Open Help, Preferences & Share
+- `Esc`: Close dialog
+- `Ctrl+S` / `⌘S`: Download portable offline HTML
 
-Automatic uses the browser’s primary language or English if unsupported. Choose from 18 languages. Only the language preference is saved locally.
+## Install & Offline Use
 
-## Version history
+- **iPhone / iPad (Safari)**: Tap **Share** → **Add to Home Screen** → **Add**.
+- **Android (Chrome)**: Open **⋮** → **Install** or **Add to Home screen**.
+- **Portable Offline HTML**: Open **?** → **Download offline HTML** (or press `Ctrl+S` / `⌘S`). The single downloaded file keeps working offline and never auto-updates.
+- **Updates**: Browser visits check for updates automatically on load. Installed home-screen copies update only when you tap **Check for updates and install** inside **?**.
 
-Open Help (?) and expand **Version history** while online. The three most recent older releases appear first. Choose **Open** to try a fixed version in a separate tab or **Download** to keep its standalone HTML. Each release has separate preferences. Your current tab and installed version stay in place.
+## Privacy & Analytics
 
-On an authorized release, `node tools/publish.mjs` archives the previous published build and keeps the preview number. Verify the previous deployment first. To backfill a reviewed release, run `node tools/history.mjs <full-commit-id>` with its confirmed Git ID on the history of `origin/main`. Check the resulting `history/index.json`, matching HTML, license and isolated storage. Exclude unsafe versions in `tools/blocked-versions.json` and remove their files and index entries.
+- All preferences, custom FX baselines, and dial angles remain strictly in your browser's `localStorage`. Zero accounts, zero cloud sync, zero live FX requests.
+- Only the public GitHub Pages site sends one anonymous GoatCounter page-view ping per load with a fixed path (`/volvelle/`) and title (`volvelle`). URL parameters, fragments, custom rates, and offline HTML usage are never sent.
 
-## Development
+## Limits & Disclaimers
 
-Use Node.js 22.15+ or 24+ and Git. Run from the project root.
+- Exchange rates are **manual offline baselines** and are never fetched live.
+- Shoe and clothing conversion tables are general reference guides; actual sizing varies by brand and fit.
+
+## Languages
+
+Full primary support in English (`en`) and Traditional Chinese (`zh-TW`), plus localized interface labels across all 18 supported languages (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`, `es`, `pt`, `fr`, `de`, `it`, `ru`, `tr`, `ar`, `hi`, `bn`, `id`, `vi`, `th`), with RTL layout for Arabic (`ar`).
+
+## Local Development
 
 ```sh
+node tools/icons.mjs
 node tools/prepare-preview.mjs
 node --test tools/verify.mjs
 node tools/preview.mjs
 ```
 
-Check that origin/main reflects the last push. The first preview uses v001. Changes after a release use its next number. Starting the preview server also prepares the version and offline build. Repeat the preparation command after edits to regenerate the download without advancing the number. An unchanged published checkout keeps its original version.
+## Author & License
 
-Open [the preview](http://127.0.0.1:4173/). A different port can be passed as the last argument. After release authorization, use `node tools/publish.mjs` on clean main with the confirmed origin. Fill all 18 localized display names in `tools/directory-names.json` before publishing. Both Chinese entries need Chinese text. The initial test skips an entirely blank map. The publisher always checks the names before archiving or pushing and verifies the preview number against the remote. The publisher uses the sibling webapp-kit and webApps checkouts and authenticated GitHub CLI to verify the public deployment and update the shared directory. Retry the same command after fixing a failed sync. Check the live UI separately.
+I write under the pen name **TaiOne**, which sounds like Taiwan. If these little tools make your day a bit easier, I hope they'll bring Taiwan a little closer to your heart.
 
-## Author and license
-
-I write under the pen name TaiOne, which sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.
-
-[MIT License](LICENSE) · [Handoff](docs/HANDOFF.md)
+MIT License — see [LICENSE](./LICENSE).

@@ -1,8 +1,9 @@
 'use strict';
 
-// Adapt this guard when replacing the counter. Preserve any work in progress.
+// Preserve any active drag or open dialog while manually updating an installed app.
 function canApplyUpdate() {
-  return count === 0;
+  if (typeof isAppBusy === 'function') return !isAppBusy();
+  return typeof count === 'number' ? count === 0 : true;
 }
 
 const installedMode = navigator.standalone === true ||
@@ -11,7 +12,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const button = document.getElementById('update');
   const status = document.getElementById('updateStatus');
   const workers = navigator.serviceWorker;
-  workers.register('./sw.js', {updateViaCache:'none'})
+  workers.register('./sw.js', { updateViaCache: 'none' })
     .catch(error => console.warn('Offline cache unavailable', error));
 
   function report(key) {
@@ -19,10 +20,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     status.textContent = messages[document.documentElement.lang][key];
   }
 
-  // On a first, uncontrolled visit the network has already supplied this page.
   if (!workers.controller) {
     workers.ready.then(reg => reg.active.postMessage(installedMode ? 'prime-installed' : 'prime-browser'))
-      .catch(()=>{});
+      .catch(() => {});
   }
   const hint = document.querySelector('[data-text="browserUpdates"]');
   if (installedMode && hint) {
@@ -48,8 +48,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       if (version <= Number(RELEASE.slice(1))) report('latest');
       else {
         report('updated');
-        // Only reload while the person who requested the update is still here.
-        if (document.visibilityState === 'visible' && document.querySelector('dialog').open &&
+        if (document.visibilityState === 'visible' &&
+            (document.getElementById('helpDialog') || document.querySelector('dialog'))?.open &&
             canApplyUpdate()) location.reload();
       }
     } catch {
@@ -110,8 +110,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     }
     translate();
     status.after(note);
-    new MutationObserver(translate).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+    new MutationObserver(translate).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice, {once:true});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice, { once: true });
   else notice();
 })();

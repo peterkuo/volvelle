@@ -38,7 +38,8 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('LICENSE').trimEnd()));
   assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.ok(html.includes(read('version.js').trim()));
-  assert.doesNotMatch(html, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
+  const offlineWithoutR042 = html.replaceAll('href="https://peterkuo.github.io/webApps/"', '');
+  assert.doesNotMatch(offlineWithoutR042, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.doesNotMatch(read('style.css'),/@import\b|url\(/i);
   assert.match(read('index.html'), /href="\.\/offline.html" download=/);
 });
@@ -342,4 +343,42 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     const wired = new RegExp(`(['"\`#])${escaped}\\b`).test(scripts);
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
+});
+
+test('volvelle slide-rule math is exact, locked-ratio invariant and safe on bad hashes', () => {
+  const M = createRequire(import.meta.url)('../dials.js');
+  // Logarithmic ratio invariance under simultaneous locked rotation
+  const rate = 0.215;
+  const aligned = M.alignInnerToRatio(0, rate);
+  for (const delta of [0, -37.5, -108.37, 214.2, -311]) {
+    const outM = M.logMantissa(delta);
+    const inM = M.logMantissa(aligned.innerRot + delta);
+    const recomputed = M.computeRatio(delta, aligned.innerRot + delta, aligned.baseExp);
+    assert.ok(Math.abs(recomputed - rate) < 1e-9, `ratio drift at delta=${delta}: ${recomputed}`);
+    const expectedVal = outM * 100 * rate;
+    const expectedM = expectedVal / Math.pow(10, Math.floor(Math.log10(expectedVal)));
+    assert.ok(Math.abs(expectedM - inM) < 1e-6, `mantissa mismatch at delta=${delta}: ${expectedM} vs ${inM}`);
+  }
+  // Exact temperature conversions
+  assert.equal(M.cToF(-40), -40);
+  assert.equal(M.cToF(0), 32);
+  assert.equal(M.cToF(100), 212);
+  assert.equal(M.cToF(180), 356);
+  assert.ok(Math.abs(M.tempAngleToC(M.tempRotForC(180)) - 180) < 1e-9);
+  assert.equal(M.gasMarkForC(180), '4');
+  // Fraction formatting
+  assert.equal(M.formatFraction(0.25), '1/4');
+  assert.equal(M.formatFraction(1.5), '1 1/2');
+  assert.equal(M.formatFraction(0.333), '1/3');
+  // Shoe table strict monotonicity
+  for (let i = 1; i < M.SHOE_TABLE.length; i++) {
+    assert.ok(M.SHOE_TABLE[i].cm > M.SHOE_TABLE[i - 1].cm);
+    assert.ok(M.SHOE_TABLE[i].eu > M.SHOE_TABLE[i - 1].eu);
+    assert.ok(M.SHOE_TABLE[i].usM > M.SHOE_TABLE[i - 1].usM);
+  }
+  // Share hash validation
+  const parsed = M.parseShareHash('#dial=fx&from=jpy&to=twd&rate=0.218&scale=100');
+  assert.deepEqual(parsed, { dial: 'fx', fxFrom: 'JPY', fxTo: 'TWD', fxRate: 0.218, fxScale: 100 });
+  assert.equal(M.parseShareHash('#dial=evil&rate=999'), null);
+  assert.equal(M.parseShareHash('#dial=fx&rate=-5').fxRate, undefined);
 });

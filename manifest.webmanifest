@@ -1,12 +1,12 @@
 {
-  "name": "volvelle",
-  "short_name": "volvelle",
+  "name": "Volvelle",
+  "short_name": "Volvelle",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#f5f3ec",
+  "background_color": "#efeae0",
+  "theme_color": "#efeae0",
   "icons": [
     {
       "src": "./icons/app-192.png",
