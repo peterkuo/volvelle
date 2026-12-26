@@ -333,6 +333,11 @@ button:disabled { opacity: 0.55; cursor: default; transform: none; }
   color: var(--ink-muted);
   text-align: center;
   min-height: 1.2em;
+  transition: opacity 280ms ease;
+}
+.gesture-hint.is-dismissed {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .controls-panel {
@@ -375,28 +380,33 @@ button:disabled { opacity: 0.55; cursor: default; transform: none; }
 }
 
 .ctrl-lock {
-  flex: 1 1 auto;
-  max-width: 11rem;
+  flex: 0 1 auto;
+  color: var(--ink-muted);
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 .ctrl-lock[aria-pressed="true"] {
+  background: var(--surface);
+  border-color: #c8bca4;
+  color: var(--ink-muted);
+}
+.ctrl-lock[aria-pressed="true"] .icon-lock-closed { color: var(--accent); }
+.ctrl-lock[aria-pressed="true"] .icon-lock-open { display: none; }
+.ctrl-lock[aria-pressed="false"] {
+  background: #fbf2ed;
+  border-color: var(--cursor);
+  color: var(--cursor);
+}
+.ctrl-lock[aria-pressed="false"] .icon-lock-closed { display: none; }
+
+.ctrl-accent {
   background: var(--accent);
   border-color: #6d4916;
   color: var(--accent-ink);
-}
-.ctrl-lock[aria-pressed="true"] .icon-lock-open { display: none; }
-.ctrl-lock[aria-pressed="false"] .icon-lock-closed { display: none; }
-
-#soundBtn[aria-pressed="true"] .icon-sound-off { display: none; }
-#soundBtn[aria-pressed="false"] .icon-sound-on { display: none; }
-#soundBtn[aria-pressed="false"] { color: var(--ink-muted); background: var(--surface-alt); }
-
-.ctrl-accent {
-  background: #ede3cf;
-  border-color: #c2ae89;
-  color: #4a3412;
   font-weight: 620;
 }
+.ctrl-accent:active { background: #77511b; }
 
 .param-row {
   display: flex;
@@ -438,8 +448,9 @@ button:disabled { opacity: 0.55; cursor: default; transform: none; }
 
 .toast {
   position: fixed;
-  inset-block-end: max(20px, env(safe-area-inset-bottom, 0px));
-  inset-inline-start: 50%;
+  inset: auto auto max(20px, env(safe-area-inset-bottom, 0px)) 50%;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%);
   background: #26231e;
   color: #faf6ee;
@@ -452,7 +463,13 @@ button:disabled { opacity: 0.55; cursor: default; transform: none; }
   max-width: calc(100vw - 32px);
   text-align: center;
 }
-[dir="rtl"] .toast { transform: translateX(50%); }
+.toast:popover-open {
+  display: block;
+}
+[dir="rtl"] .toast {
+  inset: auto 50% max(20px, env(safe-area-inset-bottom, 0px)) auto;
+  transform: translateX(50%);
+}
 .toast[hidden] { display: none; }
 
 dialog {

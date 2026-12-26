@@ -376,9 +376,41 @@ test('volvelle slide-rule math is exact, locked-ratio invariant and safe on bad 
     assert.ok(M.SHOE_TABLE[i].eu > M.SHOE_TABLE[i - 1].eu);
     assert.ok(M.SHOE_TABLE[i].usM > M.SHOE_TABLE[i - 1].usM);
   }
-  // Share hash validation
+  // Decade-crossing ratio continuity (free-unlocked rotation past 360 deg must not drop 10x)
+  const nearOne = M.alignInnerToRatio(0, 0.98);
+  const crossedUp = M.computeRatio(0, nearOne.innerRot - 12, nearOne.baseExp);
+  assert.ok(crossedUp > 1.0 && crossedUp < 1.15, `expected smooth crossing above 1, got ${crossedUp}`);
+  const justAboveOne = M.alignInnerToRatio(0, 1.02);
+  const crossedDown = M.computeRatio(0, justAboveOne.innerRot + 12, justAboveOne.baseExp);
+  assert.ok(crossedDown > 0.88 && crossedDown < 1.0, `expected smooth crossing below 1, got ${crossedDown}`);
+
+  // Share hash validation & full-state round-trip (fx val, bake cups/density, cloth idx)
   const parsed = M.parseShareHash('#dial=fx&from=jpy&to=twd&rate=0.218&scale=100');
   assert.deepEqual(parsed, { dial: 'fx', fxFrom: 'JPY', fxTo: 'TWD', fxRate: 0.218, fxScale: 100 });
+  const fxHash = M.buildShareHash({
+    dial: 'fx',
+    fx: { from: 'KRW', to: 'TWD', rate: 0.023, scale: 1000, outerRot: M.rotForLogValue(3500) }
+  });
+  const parsedFx = M.parseShareHash(fxHash);
+  assert.equal(parsedFx.fxFrom, 'KRW');
+  assert.equal(parsedFx.fxScale, 1000);
+  assert.ok(Math.abs(parsedFx.fxVal - 3500) < 5);
+
+  const bakeHash = M.buildShareHash({
+    dial: 'bake',
+    bake: { ing: 'breadFlour', scale: 1, outerRot: M.rotForLogValue(2.5), customDensity: 150 }
+  });
+  const parsedBake = M.parseShareHash(bakeHash);
+  assert.equal(parsedBake.bakeIng, 'breadFlour');
+  assert.ok(Math.abs(parsedBake.bakeCups - 2.5) < 0.02);
+  assert.equal(parsedBake.bakeDensity, 150);
+
+  const clothHash = M.buildShareHash({
+    dial: 'cloth',
+    cloth: { mode: 'tops', outerRot: -3 * (360 / M.CLOTH_TOPS.length) }
+  });
+  assert.deepEqual(M.parseShareHash(clothHash), { dial: 'cloth', clothMode: 'tops', clothIdx: 3 });
+
   assert.equal(M.parseShareHash('#dial=evil&rate=999'), null);
   assert.equal(M.parseShareHash('#dial=fx&rate=-5').fxRate, undefined);
 });

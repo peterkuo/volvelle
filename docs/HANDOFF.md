@@ -7,7 +7,7 @@
 ## 使用者已確認的偏好、專案例外及原因
 
 - 2026-12-25：使用者一次性授權設計規格拍板、直接開工實作、自動化驗收、`offline.html`、獨立 Git 與公開倉 `peterkuo/volvelle`（`v001 · Beta`）、透過 `directory-queue.mjs` 排入公開目錄及標準收尾。
-- **Beta 標記**：`version.js` 維持 `const RELEASE = 'v001';`，頁首顯示 `v001 · Beta by TaiOne`（純文字不可點擊，符合 R042）。
+- **Beta 標記**：`version.js` 維持 `const RELEASE = 'v002';`，頁首顯示 `v002 · Beta by TaiOne`（純文字不可點擊，符合 R042）。
 - **R053 分享歸類**：純個人即時換算工具，將分享按鈕放在「？」說明頁頂端（複製 `#dial=...` 分享連結並附 fallback 文字欄），維持主畫面 80/20 極簡。
 - **R042 離線檔**：保留底部單一 `https://peterkuo.github.io/webApps/` 外連（僅使用者點擊時才開啟，零預載），`tools/verify.mjs` 僅放行此精確字串。
 - **主要裝置**：全裝置工具，行動裝置單手拇指優先，桌面滑鼠滾輪／拖曳／鍵盤（`←`/`→`/`Shift`/`L`/`1–5`/`?`/`Esc`/`Ctrl/⌘+S`）完整支援。
@@ -52,6 +52,11 @@ node tools/preview.mjs
 
 ## 已測項目與結果、實機待測項目
 
+- **v002 修繕紀錄（2026-12-26，依 `docs/REVIEW.md`）**：
+  - 修復關鍵 Bug：`Bake` 解鎖調整自訂密度後重新鎖定保留當前密度（不再彈回預設）；`openFxDialog()` 套用 `FX_PRESETS.outerScale`；`computeRatio()` 改用連續角度差修復跨越 `1 ↔ 10` 邊界 10 倍跳變；`prefCupSize` (`237 ml` / `240 ml`) 同步換算克數與盤面角度；鍵盤 `1`–`5` 共用 `switchDial()` 補齊 `stopAnim()`；`Temp` 偏移同步納入 Kelvin 與瓦斯刻度；`Shoe` / `Cloth` 鎖定已對齊時點重設回到預設尺碼；`Cloth Tops` 讀數卡 `#innerLabel`/`#innerValue` 對齊 `EU`。
+  - 主頁降噪與 R098：`#lockBtn` 降調為低調描邊狀態膠囊、將 `--accent` 焦點讓給高頻行動鈕（如 `#editRateBtn`）；將音效開關移入「？」的 `.prefs-box`（`#prefSound`）；移除 `FX` / `Bake` 讀數卡對數尾數 `(inM)`；`#gestureHint` 首次拖曳後自動淡出；`#toast` 改為 `popover="manual"` Top Layer 顯示。
+  - 零鍵盤互動與完整分享：支援輕點盤面刻度平滑轉至 12 點鐘；`Bake` 放大分數提示字級至 `10` 並新增 `¼ · ⅓ · ½ · 1 · 2` 杯快捷鈕；`buildShareHash()` / `parseShareHash()` 補全 `FX` 金額、`Bake` 杯數／自訂密度與 `Cloth` 尺碼。
+  - 自動化驗證全過：`node tools/offline.mjs` 重建離線檔、`node --test tools/verify.mjs` 20/20 PASS、`stability-lint.mjs volvelle` 0 error / 0 warn、`stability-smoke.mjs volvelle` 5/5 gates PASS。
 - 自動化驗證全過（2026-12-25）：
   - `node --test tools/verify.mjs`：20/20 PASS（含滑尺對數不變量、溫標精確度、分數格式、鞋碼單調性、分享 hash 驗證、離線檔零外連與 R042 放行、18 語系完整度、SW 預快取一致性）。
   - `node tools/stability-lint.mjs volvelle`：0 error(s), 0 warn(s)。

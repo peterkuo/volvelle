@@ -144,12 +144,9 @@
   }
 
   function computeRatio(outerRot, innerRot, baseExp) {
-    const outM = logMantissa(outerRot);
-    const inM = logMantissa(innerRot);
-    // Keep inner/outer ratio inside [1, 10) relative to baseExp.
-    const ratioM = mod(inM / outM, 1e9);
-    const fracDiff = mod((outerRot - innerRot) / 360, 1);
-    return Math.pow(10, baseExp + fracDiff);
+    const diff = (outerRot - innerRot) / 360;
+    const expTotal = Math.max(-6, Math.min(8, baseExp + diff));
+    return Math.pow(10, expTotal);
   }
 
   // Align inner wheel to exact ratio relative to outerRot, returning { innerRot, baseExp }.
@@ -255,9 +252,11 @@
       const to = sanitizeCode(params.get('to'), '');
       const rate = Number(params.get('rate'));
       const scale = Number(params.get('scale'));
+      const val = Number(params.get('val'));
       if (from && to) { patch.fxFrom = from; patch.fxTo = to; }
       if (Number.isFinite(rate) && rate >= 0.0001 && rate <= 100000) patch.fxRate = rate;
       if (FX_SCALES.includes(scale)) patch.fxScale = scale;
+      if (params.has('val') && Number.isFinite(val) && val > 0 && val <= 1e7) patch.fxVal = val;
     } else if (dial === 'temp') {
       const c = Number(params.get('c'));
       if (Number.isFinite(c)) patch.tempC = Math.min(TEMP_RANGE.maxC, Math.max(TEMP_RANGE.minC, Math.round(c)));
@@ -266,6 +265,10 @@
       if (BAKE_INGREDIENTS.some(i => i.id === ing)) patch.bakeIng = ing;
       const scale = Number(params.get('scale'));
       if (BAKE_SCALES.includes(scale)) patch.bakeScale = scale;
+      const cups = Number(params.get('cups'));
+      if (params.has('cups') && Number.isFinite(cups) && cups > 0 && cups <= 1000) patch.bakeCups = cups;
+      const gpc = Number(params.get('gpc'));
+      if (params.has('gpc') && Number.isFinite(gpc) && gpc >= 10 && gpc <= 2000) patch.bakeDensity = gpc;
     } else if (dial === 'shoe') {
       const mode = params.get('mode');
       if (['usM', 'usW', 'uk'].includes(mode)) patch.shoeMode = mode;
@@ -274,6 +277,9 @@
     } else if (dial === 'cloth') {
       const mode = params.get('mode');
       if (['tops', 'waist'].includes(mode)) patch.clothMode = mode;
+      const list = (patch.clothMode || 'tops') === 'waist' ? CLOTH_WAIST : CLOTH_TOPS;
+      const idx = Number(params.get('idx'));
+      if (params.has('idx') && Number.isInteger(idx) && idx >= 0 && idx < list.length) patch.clothIdx = idx;
     }
     return patch;
   }
@@ -286,17 +292,27 @@
       p.set('to', state.fx.to);
       p.set('rate', String(Number(state.fx.rate.toPrecision(5))));
       p.set('scale', String(state.fx.scale));
+      const outVal = logMantissa(state.fx.outerRot) * state.fx.scale;
+      p.set('val', String(Number(outVal.toPrecision(4))));
     } else if (state.dial === 'temp') {
       p.set('c', String(Math.round(tempAngleToC(state.temp.outerRot))));
     } else if (state.dial === 'bake') {
       p.set('ing', state.bake.ing);
       p.set('scale', String(state.bake.scale));
+      const cups = logMantissa(state.bake.outerRot) * state.bake.scale;
+      p.set('cups', String(Number(cups.toPrecision(4))));
+      if (Number.isFinite(state.bake.customDensity) && state.bake.customDensity > 0) {
+        p.set('gpc', String(Number(state.bake.customDensity.toPrecision(4))));
+      }
     } else if (state.dial === 'shoe') {
       p.set('mode', state.shoe.mode);
       const idx = mod(Math.round(-state.shoe.outerRot / (360 / SHOE_TABLE.length)), SHOE_TABLE.length);
       p.set('idx', String(idx));
     } else if (state.dial === 'cloth') {
       p.set('mode', state.cloth.mode);
+      const list = state.cloth.mode === 'waist' ? CLOTH_WAIST : CLOTH_TOPS;
+      const idx = mod(Math.round(-state.cloth.outerRot / (360 / list.length)), list.length);
+      p.set('idx', String(idx));
     }
     return '#' + p.toString();
   }

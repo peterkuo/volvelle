@@ -34,7 +34,7 @@
     <header class="topbar">
       <div class="brand-group">
         <strong id="appTitle" data-text="appName">Volvelle</strong>
-        <small class="meta-line" dir="ltr"><span id="version">v001 · Beta</span> <span class="author-tag">by TaiOne</span></small>
+        <small class="meta-line" dir="ltr"><span id="version">v002 · Beta</span> <span class="author-tag">by TaiOne</span></small>
       </div>
       <div class="header-actions">
         <select id="language" aria-label="Language"></select>
@@ -214,24 +214,19 @@
               <path d="M3 3v5h5"/>
             </svg>
           </button>
-
-          <button id="soundBtn" type="button" class="ctrl-btn ctrl-icon" aria-pressed="true" aria-label="Detent sound">
-            <svg class="icon-sound-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-              <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
-              <path d="M19 5a9.5 9.5 0 0 1 0 14"/>
-            </svg>
-            <svg class="icon-sound-off" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-              <line x1="22" y1="9" x2="16" y2="15"/>
-              <line x1="16" y1="9" x2="22" y2="15"/>
-            </svg>
-          </button>
         </div>
 
         <div id="ingredientRow" class="param-row" hidden>
           <label for="ingredientSelect" data-text="ingredient">Ingredient</label>
           <select id="ingredientSelect"></select>
+        </div>
+
+        <div id="bakeQuickRow" class="param-row temp-chips" hidden>
+          <button type="button" class="chip-btn" data-cups="0.25" dir="ltr">¼</button>
+          <button type="button" class="chip-btn" data-cups="0.333333" dir="ltr">⅓</button>
+          <button type="button" class="chip-btn" data-cups="0.5" dir="ltr">½</button>
+          <button type="button" class="chip-btn" data-cups="1" dir="ltr">1</button>
+          <button type="button" class="chip-btn" data-cups="2" dir="ltr">2</button>
         </div>
 
         <div id="tempQuickRow" class="param-row temp-chips" hidden>
@@ -245,7 +240,7 @@
     </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
 
   <dialog id="fxDialog" aria-labelledby="fxDialogTitle">
     <form method="dialog" class="dialog-head">
@@ -316,6 +311,10 @@
           <option value="236.588">US · 237 ml</option>
           <option value="240">Metric · 240 ml</option>
         </select>
+      </label>
+      <label class="pref-row">
+        <span data-text="ariaSound">Detent sound</span>
+        <input id="prefSound" type="checkbox" checked>
       </label>
       <label class="pref-row">
         <span data-text="prefHaptics">Subtle haptic tick</span>

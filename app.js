@@ -51,16 +51,22 @@
   const activeVer = el('activeVersion');
   if (activeVer) activeVer.textContent = RELEASE;
 
+  function getBakeDefaultDensity(ing, cupMl = state.cupMl) {
+    return ing.gramsPerCup * (cupMl / 240);
+  }
+
   // Default state
   function makeDefaultState() {
+    const defaultCupMl = 236.588;
     const fxInit = M.alignInnerToRatio(0, 0.215);
-    const bakeInit = M.alignInnerToRatio(0, 120);
+    const bakeInit = M.alignInnerToRatio(0, M.BAKE_INGREDIENTS[0].gramsPerCup * (defaultCupMl / 240));
     return {
       schemaVersion: SCHEMA_VERSION,
       dial: 'fx',
       sound: true,
       haptics: true,
-      cupMl: 236.588,
+      hintDismissed: false,
+      cupMl: defaultCupMl,
       fx: {
         from: 'JPY',
         to: 'TWD',
@@ -92,6 +98,7 @@
         ing: 'apFlour',
         scale: 1,
         locked: true,
+        customDensity: null,
         outerRot: 0,
         innerRot: bakeInit.innerRot,
         baseExp: bakeInit.baseExp
@@ -109,6 +116,7 @@
     if (M.DIAL_IDS.includes(parsed.dial)) base.dial = parsed.dial;
     if (typeof parsed.sound === 'boolean') base.sound = parsed.sound;
     if (typeof parsed.haptics === 'boolean') base.haptics = parsed.haptics;
+    if (typeof parsed.hintDismissed === 'boolean') base.hintDismissed = parsed.hintDismissed;
     if (parsed.cupMl === 240 || parsed.cupMl === 236.588) base.cupMl = parsed.cupMl;
 
     if (parsed.fx && typeof parsed.fx === 'object') {
@@ -121,7 +129,7 @@
       if (Number.isFinite(f.outerRot)) base.fx.outerRot = f.outerRot;
       if (Number.isFinite(f.innerRot)) base.fx.innerRot = f.innerRot;
       if (Number.isInteger(f.baseExp)) base.fx.baseExp = f.baseExp;
-      else {
+      if (base.fx.locked || !Number.isInteger(f.baseExp)) {
         const aligned = M.alignInnerToRatio(base.fx.outerRot, base.fx.rate);
         base.fx.innerRot = aligned.innerRot;
         base.fx.baseExp = aligned.baseExp;
@@ -152,9 +160,19 @@
       if (M.BAKE_INGREDIENTS.some(i => i.id === b.ing)) base.bake.ing = b.ing;
       if (M.BAKE_SCALES.includes(b.scale)) base.bake.scale = b.scale;
       if (typeof b.locked === 'boolean') base.bake.locked = b.locked;
+      if (Number.isFinite(b.customDensity) && b.customDensity > 0 && b.customDensity <= 5000) {
+        base.bake.customDensity = b.customDensity;
+      }
       if (Number.isFinite(b.outerRot)) base.bake.outerRot = b.outerRot;
       if (Number.isFinite(b.innerRot)) base.bake.innerRot = b.innerRot;
       if (Number.isInteger(b.baseExp)) base.bake.baseExp = b.baseExp;
+      if (base.bake.locked) {
+        const ing = M.BAKE_INGREDIENTS.find(i => i.id === base.bake.ing) || M.BAKE_INGREDIENTS[0];
+        const targetDensity = base.bake.customDensity ?? getBakeDefaultDensity(ing, base.cupMl);
+        const aligned = M.alignInnerToRatio(base.bake.outerRot, targetDensity);
+        base.bake.innerRot = aligned.innerRot;
+        base.bake.baseExp = aligned.baseExp;
+      }
     }
     return base;
   }
@@ -189,42 +207,47 @@
       state.fx.from = sharePatch.fxFrom;
       state.fx.to = sharePatch.fxTo;
     }
-    if (typeof sharePatch.fxRate === 'number') {
-      state.fx.rate = sharePatch.fxRate;
-      const aligned = M.alignInnerToRatio(0, state.fx.rate);
-      state.fx.outerRot = 0;
+    if (typeof sharePatch.fxScale === 'number') state.fx.scale = sharePatch.fxScale;
+    if (typeof sharePatch.fxRate === 'number' || typeof sharePatch.fxVal === 'number') {
+      if (typeof sharePatch.fxRate === 'number') state.fx.rate = sharePatch.fxRate;
+      const outRot = typeof sharePatch.fxVal === 'number' ? M.rotForLogValue(sharePatch.fxVal) : 0;
+      const aligned = M.alignInnerToRatio(outRot, state.fx.rate);
+      state.fx.outerRot = outRot;
       state.fx.innerRot = aligned.innerRot;
       state.fx.baseExp = aligned.baseExp;
       state.fx.locked = true;
     }
-    if (typeof sharePatch.fxScale === 'number') state.fx.scale = sharePatch.fxScale;
     if (typeof sharePatch.tempC === 'number') {
       state.temp.outerRot = M.tempRotForC(sharePatch.tempC);
       state.temp.innerRot = state.temp.outerRot;
       state.temp.locked = true;
     }
-    if (sharePatch.bakeIng) {
-      state.bake.ing = sharePatch.bakeIng;
-      const ing = M.BAKE_INGREDIENTS.find(i => i.id === sharePatch.bakeIng);
-      if (ing) {
-        const aligned = M.alignInnerToRatio(0, ing.gramsPerCup);
-        state.bake.outerRot = 0;
-        state.bake.innerRot = aligned.innerRot;
-        state.bake.baseExp = aligned.baseExp;
-        state.bake.locked = true;
-      }
-    }
     if (typeof sharePatch.bakeScale === 'number') state.bake.scale = sharePatch.bakeScale;
+    if (sharePatch.bakeIng || typeof sharePatch.bakeCups === 'number' || typeof sharePatch.bakeDensity === 'number') {
+      if (sharePatch.bakeIng) state.bake.ing = sharePatch.bakeIng;
+      const ing = M.BAKE_INGREDIENTS.find(i => i.id === state.bake.ing) || M.BAKE_INGREDIENTS[0];
+      state.bake.customDensity = typeof sharePatch.bakeDensity === 'number' ? sharePatch.bakeDensity : null;
+      const density = state.bake.customDensity ?? getBakeDefaultDensity(ing, state.cupMl);
+      const outRot = typeof sharePatch.bakeCups === 'number' ? M.rotForLogValue(sharePatch.bakeCups) : 0;
+      const aligned = M.alignInnerToRatio(outRot, density);
+      state.bake.outerRot = outRot;
+      state.bake.innerRot = aligned.innerRot;
+      state.bake.baseExp = aligned.baseExp;
+      state.bake.locked = true;
+    }
     if (sharePatch.shoeMode) state.shoe.mode = sharePatch.shoeMode;
     if (typeof sharePatch.shoeIdx === 'number') {
       const ang = -sharePatch.shoeIdx * (360 / M.SHOE_TABLE.length);
       state.shoe.outerRot = ang;
       state.shoe.innerRot = ang;
     }
-    if (sharePatch.clothMode) {
-      state.cloth.mode = sharePatch.clothMode;
-      state.cloth.outerRot = 0;
-      state.cloth.innerRot = 0;
+    if (sharePatch.clothMode || typeof sharePatch.clothIdx === 'number') {
+      if (sharePatch.clothMode) state.cloth.mode = sharePatch.clothMode;
+      const list = state.cloth.mode === 'waist' ? M.CLOTH_WAIST : M.CLOTH_TOPS;
+      const idx = typeof sharePatch.clothIdx === 'number' ? sharePatch.clothIdx : 0;
+      const ang = -idx * (360 / list.length);
+      state.cloth.outerRot = ang;
+      state.cloth.innerRot = ang;
     }
   }
 
@@ -254,23 +277,31 @@
   const modeLabel = el('modeLabel');
   const editRateBtn = el('editRateBtn');
   const resetBtn = el('resetBtn');
-  const soundBtn = el('soundBtn');
+  const gestureHint = el('gestureHint');
   const ingredientRow = el('ingredientRow');
   const ingredientSelect = el('ingredientSelect');
+  const bakeQuickRow = el('bakeQuickRow');
   const tempQuickRow = el('tempQuickRow');
   const helpDialog = el('helpDialog');
   const fxDialog = el('fxDialog');
   const toastEl = el('toast');
   const prefCupSize = el('prefCupSize');
+  const prefSound = el('prefSound');
   const prefHaptics = el('prefHaptics');
 
-  // Toast helper (non-shifting, ~1.8s fade)
+  if (state.hintDismissed && gestureHint) gestureHint.classList.add('is-dismissed');
+
+  // Toast helper (Top Layer popover so it stays visible above open dialogs, ~1.8s)
   let toastTimer = null;
   function showToast(text) {
     clearTimeout(toastTimer);
     toastEl.textContent = text;
     toastEl.hidden = false;
-    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1800);
+    try { if (typeof toastEl.showPopover === 'function') toastEl.showPopover(); } catch { /* ignore */ }
+    toastTimer = setTimeout(() => {
+      try { if (typeof toastEl.hidePopover === 'function') toastEl.hidePopover(); } catch { /* ignore */ }
+      toastEl.hidden = true;
+    }, 1800);
   }
 
   // Web Audio cardstock/brass detent click (strictly one-shot, zero silent loops)
@@ -411,14 +442,14 @@
       const deg = 360 * Math.log10(v);
       if (dir > 0) addRadialLabel(frag, deg, radiusLabel - 1, v.toFixed(1), inkSub, 8.2, '500');
     }
-    // Crisp baking fraction cue dots on outer ring (1.25, 1.33, 1.67, 1.75, 2.5, 3.33, 6.67, 7.5)
+    // Crisp baking fraction cue labels on outer ring (1.25, 2.5, 3.33, 5.0, 6.67, 7.5)
     if (isBake) {
       const fracs = [
         [1.25, '⅛'], [2.5, '¼'], [3.333, '⅓'], [5.0, '½'], [6.667, '⅔'], [7.5, '¾']
       ];
       for (const [val, lbl] of fracs) {
         const deg = 360 * Math.log10(val);
-        addRadialLabel(frag, deg, radiusLabel + dir * 14, lbl, '#d8b46d', 7.5, '600');
+        addRadialLabel(frag, deg, radiusLabel + dir * 13, lbl, '#e4c481', 10, '600');
       }
     }
     parent.appendChild(frag);
@@ -567,7 +598,6 @@
 
     if (d === 'fx') {
       const outM = M.logMantissa(s.outerRot);
-      const inM = M.logMantissa(s.innerRot);
       const rate = s.locked ? s.rate : M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
       const outVal = outM * s.scale;
       const inVal = outVal * rate;
@@ -578,16 +608,16 @@
         outerSub: formatMultiplier(s.scale),
         innerLabel: s.to,
         innerVal: M.formatSmartNumber(inVal),
-        innerSub: `${formatExpScale(inExp)} (${inM.toFixed(2)})`,
+        innerSub: formatExpScale(inExp),
         detail: `1 ${s.from} = ${M.formatRate(rate)} ${s.to} · ${t('offlineBaseline')}`
       };
     }
 
     if (d === 'bake') {
       const outM = M.logMantissa(s.outerRot);
-      const inM = M.logMantissa(s.innerRot);
       const ing = M.BAKE_INGREDIENTS.find(i => i.id === s.ing) || M.BAKE_INGREDIENTS[0];
-      const gramsPerCup = s.locked ? ing.gramsPerCup : M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
+      const baseDensity = s.customDensity ?? getBakeDefaultDensity(ing, state.cupMl);
+      const gramsPerCup = s.locked ? baseDensity : M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
       const cups = outM * s.scale;
       const grams = cups * gramsPerCup;
       const frac = M.formatFraction(cups);
@@ -595,14 +625,17 @@
       const ml = cups * state.cupMl;
       const tbsp = cups * 16;
       const gExp = Math.floor(Math.log10(Math.max(1e-9, grams)));
+      const densityTag = s.customDensity !== null || !s.locked
+        ? `${Math.round(gramsPerCup)} g/${t('labelCup').toLowerCase()}`
+        : t('short_' + ing.id);
       return {
         outerLabel: t('labelCup'),
         outerVal: frac || M.formatSmartNumber(cups, 2),
         outerSub: `${cups.toFixed(2)} · ${formatMultiplier(s.scale)}`,
         innerLabel: t('labelGram'),
         innerVal: `${M.formatSmartNumber(grams, grams >= 100 ? 0 : 1)} g`,
-        innerSub: `${formatExpScale(gExp)} (${inM.toFixed(2)})`,
-        detail: `${t('short_' + ing.id)} · ${oz.toFixed(1)} oz · ${Math.round(ml)} ml · ${M.formatSmartNumber(tbsp, 1)} tbsp`
+        innerSub: formatExpScale(gExp),
+        detail: `${densityTag} · ${oz.toFixed(1)} oz · ${Math.round(ml)} ml · ${M.formatSmartNumber(tbsp, 1)} tbsp`
       };
     }
 
@@ -651,9 +684,9 @@
         outerLabel: t('labelTops'),
         outerVal: oRow.int,
         outerSub: `${t('labelChest')} ${oRow.chest} cm`,
-        innerLabel: `EU ${iRow.eu}`,
-        innerVal: `US ${iRow.us}`,
-        innerSub: `JP ${iRow.jp} · UK ${iRow.uk}`,
+        innerLabel: t('labelEu'),
+        innerVal: iRow.eu,
+        innerSub: `US ${iRow.us} · JP ${iRow.jp} · UK ${iRow.uk}`,
         detail: `JP/TW ${iRow.jp} · EU ${iRow.eu} · US ${iRow.us} · UK ${iRow.uk} · ${iRow.chest} cm`
       };
     }
@@ -662,9 +695,10 @@
     const c = M.tempAngleToC(s.outerRot);
     const cDisp = Math.round(c);
     const offsetC = Math.round((s.outerRot - s.innerRot) * (M.TEMP_RANGE.maxC - M.TEMP_RANGE.minC) / M.TEMP_RANGE.arcDeg);
-    const f = M.cToF(c + offsetC);
-    const k = (c + 273.15).toFixed(1);
-    const gas = M.gasMarkForC(cDisp);
+    const effectiveC = c + offsetC;
+    const f = M.cToF(effectiveC);
+    const k = (effectiveC + 273.15).toFixed(1);
+    const gas = M.gasMarkForC(Math.round(effectiveC));
     const lm = M.TEMP_LANDMARKS.find(item => Math.abs(item.c - cDisp) <= 1.5);
     const parts = [`${k} K`];
     if (gas) parts.push(`${t('labelGas')} ${gas}`);
@@ -708,8 +742,8 @@
     }
 
     ingredientRow.hidden = d !== 'bake';
+    bakeQuickRow.hidden = d !== 'bake';
     tempQuickRow.hidden = d !== 'temp';
-    soundBtn.setAttribute('aria-pressed', String(state.sound));
 
     for (const btn of el('dialTabs').querySelectorAll('button')) {
       btn.setAttribute('aria-selected', String(btn.dataset.dial === d));
@@ -771,9 +805,11 @@
     } else if (targetRing === 'outer') {
       s.outerRot = isTemp ? clampTempRot(s.outerRot + deltaDeg) : s.outerRot + deltaDeg;
       if (state.dial === 'fx') s.rate = M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
+      else if (state.dial === 'bake') s.customDensity = M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
     } else {
       s.innerRot = isTemp ? clampTempRot(s.innerRot + deltaDeg) : s.innerRot + deltaDeg;
       if (state.dial === 'fx') s.rate = M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
+      else if (state.dial === 'bake') s.customDensity = M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
     }
 
     const nextBucket = detentBucket(s);
@@ -921,6 +957,84 @@
     return { deg, radiusRatio };
   }
 
+  function dismissGestureHint() {
+    if (state.hintDismissed) return;
+    state.hintDismissed = true;
+    if (gestureHint) gestureHint.classList.add('is-dismissed');
+  }
+
+  function tapDialToTop(ring, clickDeg) {
+    const s = activeState();
+    const d = state.dial;
+    const clickFromTop = M.shortestDelta(-90, clickDeg);
+    if (Math.abs(clickFromTop) < 1.5) return;
+    const rotDelta = -clickFromTop;
+    let targetOuter = s.outerRot;
+    let targetInner = s.innerRot;
+
+    if (d === 'shoe') {
+      const step = 360 / M.SHOE_TABLE.length;
+      if (s.locked) {
+        targetOuter = Math.round((s.outerRot + rotDelta) / step) * step;
+        targetInner = s.innerRot + (targetOuter - s.outerRot);
+      } else if (ring === 'outer') {
+        targetOuter = Math.round((s.outerRot + rotDelta) / step) * step;
+      } else {
+        targetInner = Math.round((s.innerRot + rotDelta) / step) * step;
+      }
+    } else if (d === 'cloth') {
+      const n = s.mode === 'waist' ? M.CLOTH_WAIST.length : M.CLOTH_TOPS.length;
+      const step = 360 / n;
+      if (s.locked) {
+        targetOuter = Math.round((s.outerRot + rotDelta) / step) * step;
+        targetInner = s.innerRot + (targetOuter - s.outerRot);
+      } else if (ring === 'outer') {
+        targetOuter = Math.round((s.outerRot + rotDelta) / step) * step;
+      } else {
+        targetInner = Math.round((s.innerRot + rotDelta) / step) * step;
+      }
+    } else if (d === 'temp') {
+      if (s.locked) {
+        const clamped = clampTempRot(s.outerRot + rotDelta);
+        targetOuter = M.tempRotForC(Math.round(M.tempAngleToC(clamped)));
+        targetInner = s.innerRot + (targetOuter - s.outerRot);
+      } else if (ring === 'outer') {
+        const clamped = clampTempRot(s.outerRot + rotDelta);
+        targetOuter = M.tempRotForC(Math.round(M.tempAngleToC(clamped)));
+      } else {
+        targetInner = clampTempRot(s.innerRot + rotDelta);
+      }
+    } else {
+      // FX / Bake logarithmic dial: softly snap to major integer if clicked near one
+      const snapLogRot = candidateRot => {
+        const m = M.logMantissa(candidateRot);
+        const nearestInt = Math.round(m);
+        if (nearestInt >= 1 && nearestInt <= 9) {
+          const intRot = M.rotForLogValue(nearestInt);
+          const diff = M.shortestDelta(candidateRot, intRot);
+          if (Math.abs(diff) <= 5) return candidateRot + diff;
+        }
+        return candidateRot;
+      };
+      if (s.locked) {
+        targetOuter = snapLogRot(s.outerRot + rotDelta);
+        targetInner = s.innerRot + (targetOuter - s.outerRot);
+      } else if (ring === 'outer') {
+        targetOuter = snapLogRot(s.outerRot + rotDelta);
+        if (d === 'fx') s.rate = M.computeRatio(targetOuter, targetInner, s.baseExp);
+        else if (d === 'bake') s.customDensity = M.computeRatio(targetOuter, targetInner, s.baseExp);
+      } else {
+        targetInner = snapLogRot(s.innerRot + rotDelta);
+        if (d === 'fx') s.rate = M.computeRatio(targetOuter, targetInner, s.baseExp);
+        else if (d === 'bake') s.customDensity = M.computeRatio(targetOuter, targetInner, s.baseExp);
+      }
+    }
+
+    dismissGestureHint();
+    playClick('major');
+    animateTo(targetOuter, targetInner, 260);
+  }
+
   svg.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     // Allow direct click on latch clasp or center brass rivet
@@ -934,7 +1048,10 @@
     dragState = {
       pointerId: e.pointerId,
       ring,
+      startDeg: deg,
       lastDeg: deg,
+      startTime: performance.now(),
+      movedDeg: 0,
       samples: [{ t: performance.now(), d: 0 }]
     };
     svg.classList.add('dragging');
@@ -947,6 +1064,8 @@
     const delta = M.shortestDelta(dragState.lastDeg, deg);
     dragState.lastDeg = deg;
     if (Math.abs(delta) > 0.001) {
+      dragState.movedDeg += Math.abs(delta);
+      if (dragState.movedDeg >= 3) dismissGestureHint();
       applyDelta(dragState.ring, delta);
       const now = performance.now();
       dragState.samples.push({ t: now, d: delta });
@@ -958,11 +1077,15 @@
 
   function finishDrag(e) {
     if (!dragState || e.pointerId !== dragState.pointerId) return;
-    const { ring, samples } = dragState;
+    const { ring, startDeg, startTime, movedDeg, samples } = dragState;
     dragState = null;
     svg.classList.remove('dragging');
     try { svg.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     const now = performance.now();
+    if (e.type === 'pointerup' && movedDeg < 2.2 && (now - startTime) < 320) {
+      tapDialToTop(ring, startDeg);
+      return;
+    }
     const recent = samples.filter(s => now - s.t <= 95);
     const totalD = recent.reduce((acc, s) => acc + s.d, 0);
     const dt = recent.length > 1 ? Math.max(0.016, (now - recent[0].t) / 1000) : 0.05;
@@ -991,6 +1114,12 @@
       const aligned = M.alignInnerToRatio(s.outerRot, s.rate);
       s.innerRot = aligned.innerRot;
       s.baseExp = aligned.baseExp;
+    } else if (s.locked && state.dial === 'bake') {
+      const ratio = M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
+      s.customDensity = ratio;
+      const aligned = M.alignInnerToRatio(s.outerRot, ratio);
+      s.innerRot = aligned.innerRot;
+      s.baseExp = aligned.baseExp;
     }
     playClick('latch');
     updateTransforms();
@@ -1011,16 +1140,32 @@
       animateTo(0, aligned.innerRot, 260);
     } else if (d === 'bake') {
       const ing = M.BAKE_INGREDIENTS.find(i => i.id === s.ing) || M.BAKE_INGREDIENTS[0];
-      const aligned = M.alignInnerToRatio(0, ing.gramsPerCup);
+      s.customDensity = null;
+      const aligned = M.alignInnerToRatio(0, getBakeDefaultDensity(ing, state.cupMl));
       s.baseExp = aligned.baseExp;
       s.locked = true;
       animateTo(0, aligned.innerRot, 260);
     } else if (d === 'shoe') {
+      const isAligned = s.locked && Math.abs(M.shortestDelta(s.outerRot, s.innerRot)) < 0.5;
       s.locked = true;
-      animateTo(s.outerRot, s.outerRot, 220);
+      if (isAligned) {
+        const home = -10 * (360 / M.SHOE_TABLE.length); // EU 42 / 27.0 cm
+        animateTo(home, home, 260);
+      } else {
+        animateTo(s.outerRot, s.outerRot, 220);
+      }
     } else if (d === 'cloth') {
+      const isAligned = s.locked && Math.abs(M.shortestDelta(s.outerRot, s.innerRot)) < 0.5;
       s.locked = true;
-      animateTo(s.outerRot, s.outerRot, 220);
+      if (isAligned) {
+        const isWaist = s.mode === 'waist';
+        const list = isWaist ? M.CLOTH_WAIST : M.CLOTH_TOPS;
+        const homeIdx = isWaist ? 6 : 3; // 32" or M
+        const home = -homeIdx * (360 / list.length);
+        animateTo(home, home, 260);
+      } else {
+        animateTo(s.outerRot, s.outerRot, 220);
+      }
     } else if (d === 'temp') {
       s.locked = true;
       const target = M.tempRotForC(100);
@@ -1031,18 +1176,19 @@
   resetBtn.onclick = centerCurrentDial;
   centerRivet.onclick = centerCurrentDial;
 
-  // Dial tabs switching
+  // Dial tabs switching (shared by clicks and keyboard 1–5)
+  function switchDial(next) {
+    if (!M.DIAL_IDS.includes(next) || next === state.dial) return;
+    stopAnim();
+    state.dial = next;
+    lastDetentBucket = detentBucket(activeState());
+    playClick('major');
+    renderAll();
+    saveStateNow();
+  }
+
   for (const btn of el('dialTabs').querySelectorAll('button')) {
-    btn.onclick = () => {
-      const next = btn.dataset.dial;
-      if (!M.DIAL_IDS.includes(next) || next === state.dial) return;
-      stopAnim();
-      state.dial = next;
-      lastDetentBucket = detentBucket(activeState());
-      playClick('major');
-      renderAll();
-      saveStateNow();
-    };
+    btn.onclick = () => switchDial(btn.dataset.dial);
   }
 
   // Contextual controls
@@ -1081,13 +1227,35 @@
     const ing = M.BAKE_INGREDIENTS.find(i => i.id === id);
     if (!ing) return;
     state.bake.ing = id;
+    state.bake.customDensity = null;
     state.bake.locked = true;
-    const aligned = M.alignInnerToRatio(state.bake.outerRot, ing.gramsPerCup);
+    const aligned = M.alignInnerToRatio(state.bake.outerRot, getBakeDefaultDensity(ing, state.cupMl));
     state.bake.baseExp = aligned.baseExp;
     playClick('latch');
     animateTo(state.bake.outerRot, aligned.innerRot, 260);
     saveStateNow();
   };
+
+  for (const chip of el('bakeQuickRow').querySelectorAll('button')) {
+    chip.onclick = () => {
+      const cups = Number(chip.dataset.cups);
+      if (!Number.isFinite(cups) || cups <= 0) return;
+      const s = state.bake;
+      s.scale = cups < 1 ? 0.1 : 1;
+      const rawTarget = M.rotForLogValue(cups);
+      const targetOuter = s.outerRot + M.shortestDelta(s.outerRot, rawTarget);
+      const ing = M.BAKE_INGREDIENTS.find(i => i.id === s.ing) || M.BAKE_INGREDIENTS[0];
+      const density = s.locked
+        ? (s.customDensity ?? getBakeDefaultDensity(ing, state.cupMl))
+        : M.computeRatio(s.outerRot, s.innerRot, s.baseExp);
+      const aligned = M.alignInnerToRatio(targetOuter, density);
+      s.baseExp = aligned.baseExp;
+      s.locked = true;
+      syncContextualControls();
+      playClick('major');
+      animateTo(targetOuter, aligned.innerRot, 260);
+    };
+  }
 
   for (const chip of el('tempQuickRow').querySelectorAll('button')) {
     chip.onclick = () => {
@@ -1100,19 +1268,6 @@
     };
   }
 
-  soundBtn.onclick = () => {
-    state.sound = !state.sound;
-    soundBtn.setAttribute('aria-pressed', String(state.sound));
-    if (state.sound) {
-      playClick('latch');
-      showToast(t('soundOnToast'));
-    } else {
-      suspendAudio();
-      showToast(t('soundOffToast'));
-    }
-    saveStateNow();
-  };
-
   // FX Offline Editor Dialog
   const fxPresetGrid = el('fxPresetGrid');
   const fxOuterCode = el('fxOuterCode');
@@ -1121,6 +1276,7 @@
   const fxRatePrompt = el('fxRatePrompt');
   const fxRateUnit = el('fxRateUnit');
   const fxPreview = el('fxPreview');
+  let pendingFxScale = null;
 
   function updateFxDialogPreview() {
     const from = M.sanitizeCode(fxOuterCode.value, 'OUT');
@@ -1129,7 +1285,7 @@
     fxRatePrompt.textContent = `1 ${from} =`;
     fxRateUnit.textContent = to;
     if (Number.isFinite(r) && r > 0) {
-      const sample = r < 0.2 ? 1000 : r < 2 ? 100 : 10;
+      const sample = pendingFxScale || (r < 0.2 ? 1000 : r < 2 ? 100 : 10);
       fxPreview.textContent = `${sample.toLocaleString('en-US')} ${from} = ${M.formatSmartNumber(sample * r)} ${to}`;
     } else {
       fxPreview.textContent = '—';
@@ -1137,6 +1293,7 @@
   }
 
   function openFxDialog() {
+    pendingFxScale = null;
     fxPresetGrid.replaceChildren();
     for (const p of M.FX_PRESETS) {
       const b = document.createElement('button');
@@ -1147,6 +1304,7 @@
         fxOuterCode.value = p.from;
         fxInnerCode.value = p.to;
         fxRateInput.value = String(p.rate);
+        pendingFxScale = p.outerScale;
         updateFxDialogPreview();
       };
       fxPresetGrid.appendChild(b);
@@ -1161,11 +1319,12 @@
   editRateBtn.onclick = openFxDialog;
   el('fxClose').onclick = () => fxDialog.close();
   el('fxCancel').onclick = () => fxDialog.close();
-  fxOuterCode.oninput = updateFxDialogPreview;
-  fxInnerCode.oninput = updateFxDialogPreview;
-  fxRateInput.oninput = updateFxDialogPreview;
+  fxOuterCode.oninput = () => { pendingFxScale = null; updateFxDialogPreview(); };
+  fxInnerCode.oninput = () => { pendingFxScale = null; updateFxDialogPreview(); };
+  fxRateInput.oninput = () => { pendingFxScale = null; updateFxDialogPreview(); };
 
   el('fxSwapBtn').onclick = () => {
+    pendingFxScale = null;
     const prevFrom = fxOuterCode.value;
     fxOuterCode.value = fxInnerCode.value;
     fxInnerCode.value = prevFrom;
@@ -1187,6 +1346,8 @@
     state.fx.from = from;
     state.fx.to = to;
     state.fx.rate = rate;
+    if (M.FX_SCALES.includes(pendingFxScale)) state.fx.scale = pendingFxScale;
+    pendingFxScale = null;
     state.fx.locked = true;
     const aligned = M.alignInnerToRatio(state.fx.outerRot, rate);
     state.fx.baseExp = aligned.baseExp;
@@ -1204,6 +1365,7 @@
   el('help').onclick = () => {
     shareFallback.hidden = true;
     prefCupSize.value = String(state.cupMl);
+    prefSound.checked = state.sound;
     prefHaptics.checked = state.haptics;
     helpDialog.showModal();
   };
@@ -1230,7 +1392,26 @@
 
   prefCupSize.onchange = () => {
     state.cupMl = Number(prefCupSize.value) === 240 ? 240 : 236.588;
+    if (state.bake.locked && state.bake.customDensity === null) {
+      const ing = M.BAKE_INGREDIENTS.find(i => i.id === state.bake.ing) || M.BAKE_INGREDIENTS[0];
+      const aligned = M.alignInnerToRatio(state.bake.outerRot, getBakeDefaultDensity(ing, state.cupMl));
+      state.bake.innerRot = aligned.innerRot;
+      state.bake.baseExp = aligned.baseExp;
+      updateTransforms();
+    }
     updateReadout();
+    saveStateNow();
+  };
+
+  prefSound.onchange = () => {
+    state.sound = prefSound.checked;
+    if (state.sound) {
+      playClick('latch');
+      showToast(t('soundOnToast'));
+    } else {
+      suspendAudio();
+      showToast(t('soundOffToast'));
+    }
     saveStateNow();
   };
 
@@ -1254,7 +1435,6 @@
     el('fxClose').setAttribute('aria-label', dict.close);
     el('fxSwapBtn').setAttribute('aria-label', dict.ariaSwap);
     el('resetBtn').setAttribute('aria-label', dict.ariaReset);
-    el('soundBtn').setAttribute('aria-label', dict.ariaSound);
     el('dialTabs').setAttribute('aria-label', dict.ariaDialTabs);
     el('stage').setAttribute('aria-label', dict.ariaStage);
     for (const node of document.querySelectorAll('[data-text]')) {
@@ -1311,11 +1491,7 @@
     }
     if (e.key >= '1' && e.key <= '5' && !e.ctrlKey && !e.metaKey && !e.altKey && !helpDialog.open && !fxDialog.open) {
       const targetDial = M.DIAL_IDS[Number(e.key) - 1];
-      if (targetDial) {
-        state.dial = targetDial;
-        renderAll();
-        saveStateNow();
-      }
+      if (targetDial) switchDial(targetDial);
       return;
     }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !helpDialog.open && !fxDialog.open) {
