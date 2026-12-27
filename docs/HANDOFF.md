@@ -69,3 +69,5 @@ node tools/preview.mjs
 - 匯率基準完全離線手動編輯，不提供即時網路報價。
 - 鞋碼與衣碼依一般標準整理，部分品牌版型可能略有差異。
 - 下一步（未來轉正時）：補齊其餘 16 語系母語級精譯、實機驗證後視需求移除 `Beta` 標記。
+
+- 2026-12-27 (v003): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
